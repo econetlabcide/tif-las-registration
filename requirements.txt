@@ -1,0 +1,17 @@
+# Runtime dependencies of the pipeline (tif_las_registration).
+# Versions this repository was validated with (Python 3.13, Linux):
+#   numpy 2.5.4 · scipy 1.18.1 · scikit-image 0.26.0 · opencv 5.0.0 / 4.14.0 · rasterio 1.5.2
+#   laspy 2.7.0 · pyproj 3.8.0 · pycpd (latest available)
+# No upper bound is pinned: if a future version breaks something, open an issue with the version.
+# NOTE (reproducibility): OpenCV 4.x includes AKAZE and OpenCV 5.x does not (the pipeline falls back
+# to ORB). Use `--detector orb|akaze` to pin the detector whatever the version
+# (finding H2, see README section 13).
+numpy
+scipy
+scikit-image
+opencv-python-headless   # the code only uses cv2 (ORB/AKAZE, estimateAffine2D); if you already have opencv-python, remove this line
+rasterio
+laspy
+pyproj
+matplotlib
+affine

@@ -1,0 +1,15 @@
+# Force LF line endings in the code (the original project mixed CRLF and LF).
+* text=auto
+*.py text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.toml text eol=lf
+*.txt text eol=lf
+*.cff text eol=lf
+# Binaries
+*.las binary
+*.laz binary
+*.tif binary
+*.tiff binary
+*.png binary
+*.pdf binary

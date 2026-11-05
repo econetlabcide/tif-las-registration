@@ -1,0 +1,48 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tif-las-registration"
+dynamic = ["version"]
+description = "2D geometric registration of GeoTIFF (NDVI) orthomosaics with LiDAR/LAS point clouds, and fusion of NDVI and multispectral bands onto each point."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "scipy",
+    "scikit-image",
+    "opencv-python-headless",
+    "rasterio",
+    "laspy",
+    "pyproj",
+    "matplotlib",
+    "affine",
+]
+
+[project.optional-dependencies]
+cpd = ["pycpd"]                       # non-rigid refinement (--try-cpd / --apply-cpd)
+loftr = ["torch", "kornia"]           # only scripts/loftr_*.py (diagnostics, not part of the pipeline)
+dev = ["pytest", "ruff"]
+
+[project.scripts]
+tif-las-registration = "tif_las_registration.pipeline:main"
+
+[tool.setuptools]
+packages = ["tif_las_registration"]
+
+[tool.setuptools.dynamic]
+version = {attr = "tif_las_registration.__version__"}
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-m 'not slow' -q"
+markers = ["slow: end-to-end test with full synthetic data (~25 s, ~1 GB of RAM)"]
+filterwarnings = ["ignore::SyntaxWarning"]   # pycpd (third party) raises a SyntaxWarning on Python >= 3.8
+
+[tool.ruff]
+line-length = 110
+
+[tool.ruff.lint]
+# Real errors only (syntax, undefined names, etc.); the original code's style is not enforced.
+select = ["E9", "F63", "F7", "F82"]

@@ -1,0 +1,4 @@
+# OPTIONAL dependencies (not needed for the main workflow).
+pycpd          # non-rigid CPD refinement (--try-cpd / --apply-cpd). Without it the pipeline warns and skips it.
+torch          # only scripts/loftr_diagnostic.py and scripts/loftr_figure.py
+kornia         # same (downloads the LoFTR weights the first time, ~45 MB)
