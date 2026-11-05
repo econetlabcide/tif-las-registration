@@ -5,8 +5,6 @@
 Developed for a **controlled-burn study in Buñol (Valencia, Spain)** with three campaigns (pre-burn, post-burn and recovery), but the pipeline is generic and works for any TIF + LAS pair.
 
 > **Status:** functional pipeline, validated on real data by its authors. This repository adds an automated test suite and synthetic-data checks (see section 12). There are two open findings worth reading before publishing results: H1 and H2 (see section 13).
->
-> **Language note:** the documentation, code comments, docstrings and console output are in British English. `scripts/run_combos.py` parses the pipeline's console output with regular expressions, so any change to those messages must be mirrored in its `parse_log` function. Some identifiers deliberately remain in Spanish (model names such as `traslacion`/`rigido`/`similitud`/`afin`, output file names, JSON/VLR keys, CSV column names) so that existing commands and outputs keep working.
 
 ---
 
