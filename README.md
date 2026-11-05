@@ -51,7 +51,7 @@ An NDVI orthomosaic and a LAS point cloud of the same plot are often offset by s
 Python ≥ 3.10 (tested on 3.11, 3.12 and 3.13) · `numpy`, `scipy`, `scikit-image`, `opencv` (AKAZE/ORB, affine), `rasterio`, `laspy` 2.x, `pyproj`, `matplotlib`. Optional: `pycpd` (CPD), `torch` + `kornia` (LoFTR diagnostic scripts only).
 
 ```mermaid
-flowchart TD
+flowchart LD
     IN["NDVI TIF + LAS"] --> A["Stage A<br/>crs_validation"]
     A --> B1["Stage B coarse<br/>tif/las_representations"]
     B1 --> C["Stage C<br/>coarse_registration<br/>(phase correlation, 2 polarities)"]
