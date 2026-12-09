@@ -80,6 +80,9 @@ def main():
     ap.add_argument("--device", default=None)
     ap.add_argument("--coh-tol", type=float, default=1.0, help="metres around the median displacement to call a match coherent")
     ap.add_argument("--cell", type=float, default=30.0, help="cell size (m) for the spatial coverage count")
+    ap.add_argument("--label", default="Post-burn", help="campaign shown in the figure (Pre-burn, Post-burn, Recovery)")
+    ap.add_argument("--letters", action="store_true", help="add (a), (b) to the panel titles")
+    ap.add_argument("--scale-m", type=float, default=20.0, help="length of the scale bar (m)")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
 
@@ -88,6 +91,7 @@ def main():
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+    plt.rcParams.update({"font.family": "sans-serif", "font.sans-serif": ["DejaVu Sans"]})
 
     ndvi, ndvi_nodata, b, cx, cy = read_ndvi(a.tif, a.side)
     ny, nx = ndvi.shape
@@ -141,12 +145,14 @@ def main():
     sc0 = ax[0].scatter(k0[coh, 0], k0[coh, 1], c=cf[coh], s=16, cmap="viridis", vmin=a.conf, vmax=1.0,
                         edgecolors="white", linewidths=0.3, label=f"within {a.coh_tol:.1f} m of the median shift")
     ax[0].legend(loc="lower left", fontsize=8, framealpha=0.8)
-    ax[0].set_title(f"NDVI orthomosaic: {n} LoFTR matches, {int(coh.sum())} coherent (colour = confidence)")
+    ax[0].set_title(("(a) " if a.letters else "") + f"{a.label}: NDVI orthomosaic, {n} LoFTR matches, {int(coh.sum())} coherent (colour = confidence)")
     ax[1].imshow(np.power(img1, 0.5), cmap="gray", vmin=0, vmax=1)  # gamma only for display
-    ax[1].scatter(k1[~coh, 0], k1[~coh, 1], marker="x", s=14, c="red", linewidths=0.6)
+    ax[1].scatter(k1[~coh, 0], k1[~coh, 1], marker="x", s=14, c="red", linewidths=0.6,
+                  label="inconsistent with the median shift")
     ax[1].scatter(k1[coh, 0], k1[coh, 1], c=cf[coh], s=16, cmap="viridis", vmin=a.conf, vmax=1.0,
-                  edgecolors="white", linewidths=0.3)
-    ax[1].set_title("Point cloud (reconstructed greenness)")
+                  edgecolors="white", linewidths=0.3, label=f"within {a.coh_tol:.1f} m of the median shift")
+    ax[1].legend(loc="lower left", fontsize=8, framealpha=0.8)
+    ax[1].set_title(("(b) " if a.letters else "") + f"{a.label}: point cloud (reconstructed greenness)")
     # show the area covered by the point cloud in both panels
     rr, cc = np.where(has_pts)
     pad = 10
@@ -154,11 +160,21 @@ def main():
         x.set_xlim(max(cc.min() - pad, 0), min(cc.max() + pad, nx))
         x.set_ylim(min(rr.max() + pad, ny), max(rr.min() - pad, 0))
         x.axis("off")
+        # scale bar (the working grid has cx metres per cell)
+        x0, x1 = x.get_xlim()
+        yb, yt = x.get_ylim()
+        L = a.scale_m / cx
+        bx, by = x1 - 0.04 * (x1 - x0) - L, yb - 0.05 * (yb - yt)
+        x.plot([bx, bx + L], [by, by], color="white", lw=6, solid_capstyle="butt", zorder=8)
+        x.plot([bx, bx + L], [by, by], color="black", lw=3, solid_capstyle="butt", zorder=9)
+        x.text(bx + L / 2, by - 0.02 * (yb - yt), f"{a.scale_m:g} m", ha="center", va="bottom", fontsize=10,
+               bbox=dict(boxstyle="round,pad=0.15", fc="white", ec="none", alpha=0.85), zorder=10)
     cb = fig.colorbar(sc0, ax=ax, fraction=0.025, pad=0.02)
     cb.set_label("LoFTR confidence")
+    tag = a.label.lower().replace("-", "").replace(" ", "")
     for ext in ("png", "pdf"):
-        fig.savefig(os.path.join(a.out, f"fig_loftr_postburn.{ext}"), dpi=300, bbox_inches="tight")
-    print("figure:", os.path.join(a.out, "fig_loftr_postburn.png"), flush=True)
+        fig.savefig(os.path.join(a.out, f"fig_loftr_{tag}.{ext}"), dpi=300, bbox_inches="tight")
+    print("figure:", os.path.join(a.out, f"fig_loftr_{tag}.png"), flush=True)
 
 
 if __name__ == "__main__":

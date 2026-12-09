@@ -218,11 +218,13 @@ def compare_models(found, out_dir):
                      dxy_max_m=mx, dndvi_abs_media=sn / max(nn, 1), dndvi_signo_medio=ss / max(nn, 1),
                      dndvi_abs_mediana=hist_quantile(hn, DN_BINS, 0.5), dndvi_abs_p95=hist_quantile(hn, DN_BINS, 0.95),
                      dndvi_abs_max=mn, frac_dndvi_lt_0p01=frac_below(hn, DN_BINS, 0.01),
-                     frac_dndvi_lt_0p05=frac_below(hn, DN_BINS, 0.05))
+                     frac_dndvi_lt_0p05=frac_below(hn, DN_BINS, 0.05),
+                     dxy_frac_lt_0p09=frac_below(hx, DX_BINS, 0.09))
             if identical:
                 for c_ in ("dxy_mediana_m", "dxy_p95_m", "dxy_p99_m", "dndvi_abs_mediana", "dndvi_abs_p95"):
                     r[c_] = 0.0
                 r["frac_dndvi_lt_0p01"] = r["frac_dndvi_lt_0p05"] = 1.0
+                r["dxy_frac_lt_0p09"] = 1.0
             rows.append(r)
             store[k][lab] = (hx, hn, identical)
             print(f"  [{k}] {lab:16s} dxy media={r['dxy_media_m']:.3f} m  p95={r['dxy_p95_m']:.3f}  "
@@ -232,7 +234,7 @@ def compare_models(found, out_dir):
         return
     cols = ["campana", "modelo", "n_puntos", "es_el_seleccionado", "dxy_media_m", "dxy_mediana_m",
             "dxy_p95_m", "dxy_p99_m", "dxy_max_m", "dndvi_abs_media", "dndvi_signo_medio",
-            "dndvi_abs_mediana", "dndvi_abs_p95", "dndvi_abs_max", "frac_dndvi_lt_0p01", "frac_dndvi_lt_0p05"]
+            "dndvi_abs_mediana", "dndvi_abs_p95", "dndvi_abs_max", "frac_dndvi_lt_0p01", "frac_dndvi_lt_0p05", "dxy_frac_lt_0p09"]
     write_csv(os.path.join(out_dir, "model_differences.csv"), cols, rows)
 
     cache = {}

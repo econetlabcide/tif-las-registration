@@ -100,6 +100,9 @@ tif-las-registration/
 │   ├── qc_report.py  apply_fusion.py  band_fusion.py  visualization.py
 ├── scripts/                     # campaign and analysis utilities (not part of the pipeline)
 │   ├── make_band_combos.py  run_combos.py  check_offset.py  subsample_las.py
+│   ├── param_sweep.py  _run_pipeline_override.py  tau_from_logs.py  layer_sensitivity.py
+│   ├── figure_correspondences.py  figure_models.py  figure_model_differences.py  figure_cpd_extent.py
+│   ├── figure_layer_summary.py  figure_layer_ndvi.py  figure_offset_surface.py  figure_vertical.py  plot_crop_comparison.py
 │   ├── discussion_analysis.py  histograma.py
 │   └── blob_diagnostic.py  loftr_diagnostic.py  analizar_correspondencias_loftr.py  loftr_figure.py
 ├── tests/                       # pytest + synthetic data generator
@@ -196,6 +199,57 @@ python scripts/make_band_combos.py --blue b.tif --green g.tif --red r.tif --rede
     --out-dir combos/pre --prefix pre
 python scripts/run_combos.py --campaign preburn --project-dir . --las pre.las \
     --combos-dir combos/pre --prefix pre --baseline-tif pre_ndvi.tif --out-root results/combos
+```
+
+### Analysis and figure scripts
+
+These scripts are not part of the pipeline. They reuse its outputs to study how sensitive the result is to its parameters, to the transformation model, to the layer used for the registration and to the point density, and to draw the corresponding figures. Paths are examples: pass your own. `--letters` adds the panel letters (a), (b), (c) to the figures.
+
+```bash
+# 7) Parameter sensitivity: one parameter, one campaign. Every variant runs the whole pipeline and the logs are
+#    gathered in sweeps/pre/sweep_<preset>.csv (--skip-existing reuses the runs that already finished)
+python scripts/param_sweep.py --preset fine_gsd --campaign preburn --tif pre_ndvi.tif --las pre.las \
+    --out-dir sweeps/pre --skip-existing
+#    Presets: fine_gsd coarse_gsd coarse_trust min_area_px n_tiles ransac_px tile_overlap orb_nfeatures blob_k
+#    blob_tol blob_solidity blob_area blob_ecc outlier_mad outlier_floor outlier_cap split_seed val_fraction
+#    cpd_try qc_cell density blob_vs_orb (the docstring of param_sweep.py lists the variants of each one)
+python scripts/param_sweep.py --preset density --campaign postburn --tif post_ndvi.tif --las post.las --out-dir sweeps/post
+
+# 8) Which model the parsimony rule would choose for other tolerance factors tau (reads existing logs)
+python scripts/tau_from_logs.py sweeps/pre --taus 1,1.05,1.1,1.25,1.5
+
+# 9) Effect of the transformation model: one fused LAS per model (translation, rigid, similarity, affine, CPD)
+python -m tif_las_registration.pipeline --tif pre_ndvi.tif --las pre.las --out results/models/preburn_final.las \
+    --viz-dir results/models/preburn --try-cpd --export-all-models   # plus the options of example 1; repeat per campaign
+python scripts/discussion_analysis.py --only models --root results/models --out results/discussion_models
+python scripts/figure_model_differences.py --root results/discussion_models --letters
+python scripts/figure_cpd_extent.py --root results/models --out results/discussion_models --letters
+python scripts/figure_models.py --combos-root results/combos --out figures/fig_models.png
+
+# 10) Registration layer: run example 6 for every campaign, then compare the layers. The TIFs of each campaign
+#     must start with 1_ (pre-burn), 2_ (post-burn) or 3_ (recovery) in the folder given to --tif-dir
+python scripts/layer_sensitivity.py --combos-root results/combos --tif-dir tifs \
+    --out-dir results/layer_sensitivity --n 100000
+python scripts/figure_layer_summary.py --combos results/combos --out figures --letters \
+    --disp results/layer_sensitivity/layer_sensitivity_displacement.csv
+python scripts/figure_layer_ndvi.py --out figures/fig_layer_ndvi.png \
+    --csv results/layer_sensitivity/layer_sensitivity_ndvi_by_height_class.csv
+python scripts/figure_offset_surface.py --combos-root results/combos --tif-dir tifs --out figures/fig_offset_surface.png
+
+# 11) Correspondences used in the fit, the three campaigns in one figure: capture (slow, once per campaign), then plot
+python scripts/figure_correspondences.py capture --campaign preburn --tif pre_ndvi.tif --las pre.las \
+    --out figures/corr_preburn.npz                                  # same for postburn and recovery
+python scripts/figure_correspondences.py plot --pre figures/corr_preburn.npz --post figures/corr_postburn.npz \
+    --recov figures/corr_recovery.npz --las-pre pre.las --las-post post.las --las-recov recov.las \
+    --letters --out figures/fig_correspondences.png
+
+# 12) NDVI by vertical layer and height, from the three fused clouds
+python scripts/discussion_analysis.py --only temporal --las-pre pre_fusion.las --las-post post_fusion.las \
+    --las-recovery recovery_fusion.las --out results/discussion_temporal
+python scripts/figure_vertical.py --cache results/discussion_temporal/cache_temporal.npz --out-dir figures --letters
+
+# 13) Top view of an original cloud against the cropped cloud
+python scripts/plot_crop_comparison.py --original original.las --cropped cropped.las --out crop.png
 ```
 
 `discussion_analysis.py` looks for LAS files whose name starts with `pre`/`post`/`recovery` and contains `final` (the chosen model, e.g. `preburn_final.las`, and the `…__modelo_<traslacion|rigido|similitud|afin|cpd_no_rigido>.las` files from `--export-all-models`); if it cannot find them, pass them with `--las-pre/--las-post/--las-recovery`.
