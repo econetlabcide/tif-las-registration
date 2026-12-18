@@ -62,6 +62,7 @@ def run_pipeline(
     n_tiles_x: int = 4,
     n_tiles_y: int = 4,
     spatial_consistency_cell_m: float = 15.0,
+    qc_consistency_basis: str = "residual",
     icp_default_max_corr_dist_m: float = 1.0,
     icp_min_corr_for_trust: int = 300,
     try_cpd: bool = False,
@@ -186,14 +187,18 @@ def run_pipeline(
               "by phase correlation is not very reliable at this level (the confidences of both "
               "hypotheses may be almost equal, i.e. noise). Running a reinforcing exhaustive "
               "search over BOTH hypotheses and keeping the one with the highest score...")
-        best_polarity, best_result = chosen_polarity, coarse_result
+        # Both hypotheses are compared with the SAME metric (the score of the exhaustive search).
+        # Previously the exhaustive score of each hypothesis was compared against the PHASE confidence
+        # of the hypothesis chosen first, i.e. two different quantities; a near-tie between them (e.g.
+        # 0.229 phase vs 0.227 exhaustive) could keep a hypothesis whose exhaustive score was 0.000.
+        best_polarity, best_result = None, None
         for polarity, variant in las_coarse.variants.items():
             bf = coarse_registration.brute_force_cross_check(
                 tif_coarse.distance_field, variant.distance_field,
                 gsd=coarse_gsd, search_radius_m=coarse_search_margin_m, step_m=coarse_gsd)
             print(f"  Exhaustive search ('{polarity}'): dx={bf.dx_m:+.3f} m, "
                   f"dy={bf.dy_m:+.3f} m (score={bf.confidence:.3f})")
-            if bf.confidence > best_result.confidence:
+            if best_result is None or bf.confidence > best_result.confidence:
                 best_polarity, best_result = polarity, bf
         if best_polarity != chosen_polarity:
             print(f"  Hypothesis changed from '{chosen_polarity}' to '{best_polarity}' "
@@ -614,13 +619,53 @@ def run_pipeline(
               "continuing without this cross-check.")
     print()
 
+    # ---------------- Spatial consistency on the RESIDUAL after the final model ----------------
+    # The raw per-cell shift (above) is blind to the rotation/scale that a similarity/affine model
+    # already corrects, and its spread grows with the plot size. The QC criterion is therefore
+    # evaluated on what the final model does NOT explain (qc_consistency_basis="residual", default);
+    # "raw" reproduces the previous behaviour. Both are printed.
+    regional_resid = regional_consistency.analyze_spatial(
+        xy_tif_all, xy_las_all, cell_size_m=spatial_cell_m,
+        min_points_per_cell=6, coverage_min_cells=qc_thresholds.min_tiles_with_data,
+        consistency_max_std_m=qc_thresholds.max_tile_std_m, model=chosen_model)
+    print(f"=== SPATIAL CONSISTENCY OF THE RESIDUAL AFTER THE FINAL MODEL "
+          f"('{chosen_model.name}', cell={spatial_cell_m} m) ===")
+    regional_resid.print_report(qc_thresholds.min_tiles_with_data, qc_thresholds.max_tile_std_m)
+    regional_for_qc = regional_resid if qc_consistency_basis == "residual" else regional_spatial
+    if viz_dir:
+        # Per-cell shifts (raw and residual) and per-point residuals: the data behind the QC
+        # threshold, so that it can be justified / re-evaluated without re-running the registration.
+        try:
+            import csv
+            res_pts = np.hypot(*(xy_tif_all - chosen_model.apply(xy_las_all)).T)
+            with open(os.path.join(viz_dir, "qc_cell_consistency.csv"), "w", newline="") as fh:
+                w = csv.writer(fh)
+                w.writerow(["cell_row", "cell_col", "n_points", "raw_dx", "raw_dy", "resid_dx", "resid_dy"])
+                raw_map = {(int(r), int(c)): (dx, dy) for r, c, dx, dy in zip(
+                    regional_spatial.per_tile_row, regional_spatial.per_tile_col,
+                    regional_spatial.per_tile_dx, regional_spatial.per_tile_dy)}
+                for r, c, n, dx, dy in zip(regional_resid.per_tile_row, regional_resid.per_tile_col,
+                                           regional_resid.per_tile_n_inliers,
+                                           regional_resid.per_tile_dx, regional_resid.per_tile_dy):
+                    rdx, rdy = raw_map.get((int(r), int(c)), (float("nan"), float("nan")))
+                    w.writerow([int(r), int(c), int(n), f"{rdx:.5f}", f"{rdy:.5f}", f"{dx:.5f}", f"{dy:.5f}"])
+            with open(os.path.join(viz_dir, "qc_point_residuals.csv"), "w", newline="") as fh:
+                w = csv.writer(fh)
+                w.writerow(["x_tif", "y_tif", "resid_m"])
+                for (x, y), rr in zip(xy_tif_all, res_pts):
+                    w.writerow([f"{x:.3f}", f"{y:.3f}", f"{rr:.5f}"])
+        except Exception as e:  # never let a diagnostic export stop the registration
+            print(f"  (could not write qc_cell_consistency.csv / qc_point_residuals.csv: {e})")
+    print(f"  (QC criterion evaluated on the '{qc_consistency_basis}' per-cell shift)")
+    print()
+
     # ---------------- Stage 16: QC report ----------------
     report = qc_report_mod.build_and_evaluate(
         crs_equivalent=crs_result.crs_equivalent,
         coarse_dx_m=coarse_result.dx_m, coarse_dy_m=coarse_result.dy_m,
         fitted_model=chosen_model, val_metrics=chosen_metrics,
         n_correspondences_total=len(xy_tif_all), gsd_m=fine_gsd,
-        regional_consistency=regional_spatial, icp_result=icp_result_for_qc,
+        regional_consistency=regional_for_qc, icp_result=icp_result_for_qc,
         thresholds=qc_thresholds, icp_crosscheck_mode=icp_crosscheck_mode)
     report.rmse_train_m = train_metrics.rmse_m
     report.print_report()
@@ -837,6 +882,10 @@ def _build_arg_parser():
                         "obtain the same detector with any OpenCV version (reproducibility).")
     p.add_argument("--n-tiles-x", type=int, default=4)
     p.add_argument("--n-tiles-y", type=int, default=4)
+    p.add_argument("--qc-consistency-basis", choices=["residual", "raw"], default="residual",
+                   help="Shift on which the spatial-consistency QC criterion is evaluated: 'residual' "
+                        "(default) = what the final model does not explain; 'raw' = shift before any model "
+                        "(previous behaviour).")
     p.add_argument("--spatial-consistency-cell", type=float, default=15.0,
                    help="Cell size (m) to check real spatial consistency, "
                         "independent of the tile cropping. It must be noticeably smaller "
@@ -1021,6 +1070,7 @@ def main(argv=None):
         fine_gsd=args.fine_gsd, detector_name=args.detector,
         n_tiles_x=args.n_tiles_x, n_tiles_y=args.n_tiles_y,
         spatial_consistency_cell_m=args.spatial_consistency_cell,
+        qc_consistency_basis=args.qc_consistency_basis,
         icp_default_max_corr_dist_m=args.icp_max_corr_dist,
         icp_min_corr_for_trust=args.icp_min_corr_for_trust,
         try_cpd=args.try_cpd, apply_cpd=args.apply_cpd,

@@ -114,7 +114,8 @@ def analyze(tile_results, min_inliers_per_tile: int = 6,
 
 def analyze_spatial(xy_tif: np.ndarray, xy_las_raw: np.ndarray, cell_size_m: float,
                      min_points_per_cell: int = 6, coverage_min_cells: int = 4,
-                     consistency_max_std_m: float = 0.05) -> RegionalConsistencyResult:
+                     consistency_max_std_m: float = 0.05,
+                     model=None) -> RegionalConsistencyResult:
     """Same as `analyze()`, but grouping by REAL SPATIAL CELL (in world
     coordinates) instead of by crop-tile index.
 
@@ -135,6 +136,16 @@ def analyze_spatial(xy_tif: np.ndarray, xy_las_raw: np.ndarray, cell_size_m: flo
     (`coverage_min_cells`) to have centres genuinely separated from one
     another (at least `cell_size_m` apart, by construction of the grid
     itself) before considering that there is genuine spatial coverage.
+
+    `model` (optional, any object with `.apply(xy)`): when given, the per-cell
+    shift is that of the RESIDUAL left after applying the fitted model,
+    `xy_tif - model.apply(xy_las_raw)`, instead of the raw shift
+    `xy_tif - xy_las_raw`. The raw shift varies across the plot whenever the
+    true misalignment includes a small rotation or scale (it is exactly what a
+    similarity/affine model corrects), and that spread grows with the size of
+    the plot. The residual spread only reports what the global model does NOT
+    explain, which is what the question "is there local deformation that a
+    single global model cannot capture?" really asks.
     """
     if len(xy_tif) == 0:
         return RegionalConsistencyResult(
@@ -150,7 +161,10 @@ def analyze_spatial(xy_tif: np.ndarray, xy_las_raw: np.ndarray, cell_size_m: flo
     cell_col = np.floor(xy_tif[:, 0] / cell_size_m).astype(np.int64)
     cell_ids = cell_row * 1_000_000 + cell_col  # unique key per cell
 
-    diffs_all = xy_tif - xy_las_raw
+    if model is not None:
+        diffs_all = xy_tif - model.apply(xy_las_raw)
+    else:
+        diffs_all = xy_tif - xy_las_raw
 
     dxs, dys, ns, rows, cols = [], [], [], [], []
     for cid in np.unique(cell_ids):
