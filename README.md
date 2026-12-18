@@ -103,6 +103,7 @@ tif-las-registration/
 │   ├── param_sweep.py  _run_pipeline_override.py  tau_from_logs.py  layer_sensitivity.py
 │   ├── figure_correspondences.py  figure_models.py  figure_model_differences.py  figure_cpd_extent.py
 │   ├── figure_layer_summary.py  figure_layer_ndvi.py  figure_offset_surface.py  figure_vertical.py  plot_crop_comparison.py
+│   ├── figure_qc_cells.py  figure_displacement_map.py  figure_displacement_zoom.py  index_sensitivity.py  loftr_figure_3panel.py
 │   ├── discussion_analysis.py  histograma.py
 │   └── blob_diagnostic.py  loftr_diagnostic.py  analizar_correspondencias_loftr.py  loftr_figure.py
 ├── tests/                       # pytest + synthetic data generator
@@ -250,6 +251,30 @@ python scripts/figure_vertical.py --cache results/discussion_temporal/cache_temp
 
 # 13) Top view of an original cloud against the cropped cloud
 python scripts/plot_crop_comparison.py --original original.las --cropped cropped.las --out crop.png
+
+# 14) Residual shift per cell (spatial consistency criterion of the QC), the three campaigns in one figure.
+#     Needs qc_cell_consistency.csv (written by the pipeline with --viz-dir) and the output of example 11
+python scripts/figure_qc_cells.py --models-root results/models --corr-dir figures --cell-m 15 30 15 \
+    --out figures/fig_qc_cells.png
+
+# 15) Displacement applied to the point cloud (before/after the registration): map per campaign and zoom
+python scripts/figure_displacement_map.py --campaign "Pre-burn" pre_before.las pre_after.las \
+    --campaign "Post-burn" post_before.las post_after.las --campaign "Recovery" rec_before.las rec_after.las \
+    --out figures/fig_displacement_map.png
+python scripts/figure_displacement_zoom.py --campaign "Pre-burn" pre_before.las pre_after.las pre_ndvi.tif \
+    --campaign "Post-burn" post_before.las post_after.las post_ndvi.tif \
+    --campaign "Recovery" rec_before.las rec_after.las recov_ndvi.tif \
+    --center 685726 4372537 --size 22 --out-zoom figures/fig_displacement_zoom.png
+
+# 16) Sensitivity of the vegetation indices to the burn and saturation in pre-burn (needs the band GeoTIFFs)
+python scripts/index_sensitivity.py --tif-dir tifs --las-pre pre.las --las-post post.las --las-recov recov.las \
+    --out-dir results/index_sensitivity
+
+# 17) LoFTR check on the three campaigns in one figure (needs torch and kornia the first time; the matches are
+#     cached in --cache-dir, so the figure can then be redrawn without them)
+python scripts/loftr_figure_3panel.py --pre-tif pre_ndvi.tif --pre-las pre.las --post-tif post_ndvi.tif \
+    --post-las post.las --recov-tif recov_ndvi.tif --recov-las recov.las --cache-dir results/loftr/cache3 \
+    --out results/loftr
 ```
 
 `discussion_analysis.py` looks for LAS files whose name starts with `pre`/`post`/`recovery` and contains `final` (the chosen model, e.g. `preburn_final.las`, and the `…__modelo_<traslacion|rigido|similitud|afin|cpd_no_rigido>.las` files from `--export-all-models`); if it cannot find them, pass them with `--las-pre/--las-post/--las-recovery`.

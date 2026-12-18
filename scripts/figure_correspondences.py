@@ -200,10 +200,10 @@ def plot(a):
             ax.add_patch(MplPolygon(poly, closed=True, fill=False, ec="black", lw=1.0, zorder=3))
         xy, inl = z["xy"], z["inl"]
         ax.scatter(xy[inl, 0], xy[inl, 1], s=a.dot, c="lime", edgecolors="black", linewidths=0.3,
-                   label=f"Correspondences used ({int(inl.sum()):,})", zorder=4)
+                   label="Correspondences used (" + f"{int(inl.sum()):,}".replace(",", " ") + ")", zorder=4)
         if (~inl).any():
             ax.scatter(xy[~inl, 0], xy[~inl, 1], s=a.dot, c="red", edgecolors="black", linewidths=0.3,
-                       label=f"Rejected ({int((~inl).sum()):,})", zorder=4)
+                       label="Rejected (" + f"{int((~inl).sum()):,}".replace(",", " ") + ")", zorder=4)
         ax.set_xlim(ext[0], ext[1])
         ax.set_ylim(ext[2], ext[3])
         ax.set_aspect("equal")

@@ -55,6 +55,7 @@ def main():
     ap.add_argument("--disp", default=os.path.join("..", "results", "layer_sensitivity",
                                                    "layer_sensitivity_displacement.csv"))
     ap.add_argument("--out", default=os.path.join("..", "results", "figures"))
+    ap.add_argument("--xmax", type=float, default=0.72, help="upper limit of the horizontal axis (m)")
     ap.add_argument("--letters", action="store_true", help="add the letters (a), (b), (c) to the column titles")
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
@@ -76,7 +77,7 @@ def main():
                 passed = r.get("qc", "").strip().upper() == "YES"
                 ref = key == "ndvi_orig"
                 if not passed:
-                    ax.text(0.12, y, "QC not met", color=BAD, va="center", fontsize=7.5, style="italic")
+                    ax.text(a.xmax * 0.17, y, "QC not met", color=BAD, va="center", fontsize=7.5, style="italic")
                     continue
                 if kind == "displacement":
                     if ref:
@@ -97,7 +98,7 @@ def main():
             ax.axvline(GRID, color="0.4", ls="--", lw=0.9, zorder=1)
             ax.grid(axis="y", color="0.9", lw=0.6, zorder=0)
             ax.set_ylim(-0.7, len(LAYERS) - 0.3)
-            ax.set_xlim(-0.01, 0.72)
+            ax.set_xlim(-0.01 * a.xmax / 0.72, a.xmax)
             ax.set_title(("(" + "abc"[j] + ") " if a.letters else "") + title, fontsize=11)
             ax.set_xlabel(xlabel, fontsize=9)
             for sp in ("top", "right"):
