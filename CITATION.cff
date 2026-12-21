@@ -1,0 +1,27 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it using the metadata below."
+type: software
+title: "tif_las_registration: registration of NDVI orthomosaics and LiDAR point clouds"
+version: 1.0.0
+doi: 10.5281/zenodo.25484726
+repository-code: "https://github.com/econetlabcide/tif-las-registration"
+license: MIT
+abstract: >-
+  Python pipeline for the two-dimensional registration of NDVI orthomosaics
+  (GeoTIFF) to airborne LiDAR point clouds (LAS) and the transfer of NDVI
+  values to the points, used in the Buñol controlled burn study. It estimates
+  and compares four transformation models (translation, rigid, similarity and
+  affine) with a quality-control report, and writes the fused point cloud.
+authors:
+  - family-names: Hernanz-Gilbert
+    given-names: Cosme
+    affiliation: "Image Processing Laboratory (IPL), University of Valencia, Paterna, Valencia, Spain; Desertification Research Centre (CIDE – CSIC – UV – GVA), Moncada, Valencia, Spain"
+  - family-names: Gálvez-Vilar
+    given-names: Amparo
+    affiliation: "Desertification Research Centre (CIDE – CSIC – UV – GVA), Moncada, Valencia, Spain"
+  - family-names: Kutchartt
+    given-names: Erico
+    affiliation: "Forest Science and Technology Centre of Catalonia (CTFC), Solsona, Spain; Joint Research Unit CTFC – AGROTECNIO, Solsona, Spain; Department of Land, Environment, Agriculture, and Forestry (TESAF), University of Padova, Legnaro (PD), Italy"
+  - family-names: Herrero-Huerta
+    given-names: Mónica
+    affiliation: "Image Processing Laboratory (IPL), University of Valencia, Paterna, Valencia, Spain; Desertification Research Centre (CIDE – CSIC – UV – GVA), Moncada, Valencia, Spain"
