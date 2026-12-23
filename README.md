@@ -53,29 +53,35 @@ An NDVI orthomosaic and a LAS point cloud of the same plot are often offset by s
 Python ≥ 3.10 (tested on 3.11, 3.12 and 3.13) · `numpy`, `scipy`, `scikit-image`, `opencv` (AKAZE/ORB, affine), `rasterio`, `laspy` 2.x, `pyproj`, `matplotlib`. Optional: `pycpd` (CPD), `torch` + `kornia` (LoFTR diagnostic scripts only).
 
 ```mermaid
-flowchart TD
-    IN["NDVI TIF + LAS"] --> A["Stage A<br/>crs_validation"]
-    A --> B1["Stage B coarse<br/>tif/las_representations"]
-    B1 --> C["Stage C<br/>coarse_registration<br/>(phase correlation, 2 polarities)"]
-    C --> B2["Stage B fine<br/>LAS pre-shifted"]
-    B2 --> D{"--use-blob-correspondences?"}
-    D -- no --> DE1["Stage D/E<br/>feature_matching<br/>AKAZE/ORB per tile"]
-    D -- yes --> DE2["Stage D/E<br/>blob_matching<br/>geometric pattern"]
-    DE1 --> OUT["Outlier rejection<br/>+ spatial consistency"]
-    DE2 --> OUT
-    OUT --> M["model_fitting<br/>translation · rigid · similarity · affine<br/>(train/val split, simplest model)"]
-    M --> CPD["cpd_registration<br/>(optional)"]
-    CPD --> ICP["icp2d<br/>cross-check + sensitivity"]
-    M --> ICP
-    ICP --> QC{"qc_report<br/>reliable?"}
-    QC -- no --> STOP["Aborts (exit code 2)<br/>unless --force / --skip-correction"]
-    QC -- yes --> F["apply_fusion<br/>corrected X,Y + NDVI + QA flag"]
-    F --> MS["band_fusion (optional)<br/>ms_* bands"]
-    F --> LASOUT["Fused LAS"]
-    MS --> LASOUT
-    V["visualization"] -.-> M
-    V -.-> QC
-    V -.-> F
+%%{init: {'themeVariables': {'fontSize': '22px'}, 'flowchart': {'nodeSpacing': 18, 'rankSpacing': 28, 'padding': 6, 'htmlLabels': true}}}%%
+flowchart TB
+    subgraph R1["Correspondences"]
+        direction LR
+        IN["NDVI TIF<br/>+ LAS"] --> AB["Stages A-B<br/>crs_validation,<br/>coarse grids"]
+        AB --> C["Stage C<br/>coarse registration<br/>(phase correlation,<br/>2 polarities)<br/>+ Stage B fine"]
+        C --> D{"--use-blob-<br/>correspondences?"}
+        D -- no --> DE1["Stage D/E<br/>feature_matching<br/>AKAZE/ORB per tile"]
+        D -- yes --> DE2["Stage D/E<br/>blob_matching<br/>geometric pattern"]
+        DE1 --> OUT["Outlier rejection<br/>+ spatial<br/>consistency"]
+        DE2 --> OUT
+    end
+    subgraph R2["Model selection and quality control"]
+        direction LR
+        M["model_fitting<br/>translation · rigid ·<br/>similarity · affine<br/>(train/val split,<br/>simplest model)"] --> CPD["cpd_registration<br/>(optional)"]
+        CPD --> ICP["icp2d<br/>cross-check +<br/>sensitivity"]
+        M --> ICP
+        ICP --> QC{"qc_report<br/>reliable?"}
+        QC -- no --> STOP["Aborts (exit code 2)<br/>unless --force /<br/>--skip-correction"]
+        V["visualization<br/>(figures at<br/>each stage)"] -.-> QC
+    end
+    subgraph R3["Fusion"]
+        direction LR
+        F["apply_fusion<br/>corrected X,Y +<br/>NDVI + QA flag"] --> MS["band_fusion<br/>(optional)<br/>ms_* bands"]
+        F --> LASOUT["Fused LAS"]
+        MS --> LASOUT
+    end
+    R1 --> R2
+    R2 -- "qc_report: yes" --> R3
 ```
 
 Campaign analysis workflow with the helper scripts:
