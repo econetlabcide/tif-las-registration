@@ -4,6 +4,8 @@
 
 Developed for a **controlled-burn study in Buñol (Valencia, Spain)** with three campaigns (pre-burn, post-burn and recovery), but the pipeline is generic and works for any TIF + LAS pair.
 
+**Archived version used in the manuscript:** <https://doi.org/10.5281/zenodo.25484726> (code) · input data: <https://doi.org/10.5281/zenodo.25378884>.
+
 > **Status:** functional pipeline, validated on real data by its authors. This repository adds an automated test suite and synthetic-data checks (see section 12). There are two open findings worth reading before publishing results: H1 and H2 (see section 13).
 
 ---
@@ -278,6 +280,65 @@ python scripts/loftr_figure_3panel.py --pre-tif pre_ndvi.tif --pre-las pre.las -
 ```
 
 `discussion_analysis.py` looks for LAS files whose name starts with `pre`/`post`/`recovery` and contains `final` (the chosen model, e.g. `preburn_final.las`, and the `…__modelo_<traslacion|rigido|similitud|afin|cpd_no_rigido>.las` files from `--export-all-models`); if it cannot find them, pass them with `--las-pre/--las-post/--las-recovery`.
+
+### Reproducing the manuscript
+
+This section links each result of the manuscript ("Embedding multispectral data in LiDAR point clouds from UAS for prescribed fires in Mediterranean areas") to the commands documented above. The input data are archived at <https://doi.org/10.5281/zenodo.25378884> and this code at <https://doi.org/10.5281/zenodo.25484726>.
+
+**Input data.** Download the input dataset and arrange it as follows. The scripts take every path as an argument, so any other layout also works, except that the GeoTIFFs given to `--tif-dir` must start with `1_` (pre-burn), `2_` (post-burn) or `3_` (recovery).
+
+```text
+INPUT/
+├── PRE1234DEFINITIVO.las   POST1234DEFINITIVO.las   RECOV1234DEFINITIVO.las   # cropped point clouds with RGB
+└── TIF/                    # per campaign: NDVI and the five reflectance bands (blue, green, red, red edge, nir)
+    ├── 1_<name>_ndvi.tif  1_<name>_blue.tif  ...    # pre-burn
+    ├── 2_<name>_ndvi.tif  2_<name>_blue.tif  ...    # post-burn
+    └── 3_<name>_ndvi.tif  3_<name>_blue.tif  ...    # recovery
+tif-las-registration/       # this repository
+```
+
+**Requirements.** Install as in section 8, including `requirements-optional.txt` (CPD, and LoFTR which needs `torch` and `kornia`). Each point cloud has 63-67 million points: budget several GB of RAM, and about 1.3 GB of extra disk per cloud for the five-band outputs.
+
+**Settings of the study.** All runs of the study used OpenCV 5.1.0, which has no AKAZE, so the effective feature detector was ORB (the logs state it). With OpenCV 4.x the default detector is AKAZE (examples 1 and 2 leave it unpinned), so pass `--detector orb` to obtain the same results; `scripts/run_combos.py` does not pass the option, so for the layer analysis use OpenCV 5.x or add it to the command built in that script. The final registrations of the three campaigns, run from the root of this repository (replace `<name>` with the file names of the dataset; the log of each run is the source of Tables 5-8):
+
+```bash
+COMMON="--fine-gsd 0.09 --coarse-gsd 0.4 --n-tiles-x 5 --n-tiles-y 5 --max-tile-std-m 0.2 \
+        --try-cpd --detector orb --export-all-models --assume-las-crs EPSG:32630"
+mkdir -p results/models/preburn results/models/postburn results/models/recovery
+
+python -m tif_las_registration.pipeline --tif INPUT/TIF/1_<name>_ndvi.tif --las INPUT/PRE1234DEFINITIVO.las \
+    --out results/models/preburn_final.las --viz-dir results/models/preburn $COMMON \
+    --coarse-search-margin 10 > results/models/preburn/log.txt 2>&1
+
+python -m tif_las_registration.pipeline --tif INPUT/TIF/2_<name>_ndvi.tif --las INPUT/POST1234DEFINITIVO.las \
+    --out results/models/postburn_final.las --viz-dir results/models/postburn $COMMON \
+    --coarse-search-margin 60 --use-blob-correspondences --spatial-consistency-cell 30 \
+    --blob-min-area-m2 0.1 --blob-min-solidity 0.3 --blob-distance-tolerance-m 1.5 \
+    --outlier-max-abs-m 0.7 > results/models/postburn/log.txt 2>&1
+
+python -m tif_las_registration.pipeline --tif INPUT/TIF/3_<name>_ndvi.tif --las INPUT/RECOV1234DEFINITIVO.las \
+    --out results/models/recovery_final.las --viz-dir results/models/recovery $COMMON \
+    --coarse-search-margin 20 > results/models/recovery/log.txt 2>&1
+```
+
+The five reflectance bands are added either with the `--ms-*` options (example 3) or to the final clouds with
+`python -m tif_las_registration.band_fusion --las results/models/preburn_final.las --blue ... --green ... --red ... --rededge ... --nir ... --ndvi-tif ... --out results/models/preburn_final_5bands.las`.
+
+**From the manuscript to the commands.**
+
+| Manuscript | Content | How to obtain it |
+|---|---|---|
+| Sections 4.1-4.2, Tables 5-8 | Coarse registration, correspondences, model selection, quality control | Logs of the three runs above |
+| Fig. 5 | Correspondences used in the fit | Example 11 |
+| Fig. 6 (and LoFTR figures in 4.1.2) | Independent LoFTR check | Example 17 |
+| Fig. 7 | Validation RMSE and P95 of the models | Example 9 (`figure_models.py`) |
+| Fig. 8 | Model selected as a function of the tolerance tau | Example 8 (`tau_from_logs.py`) |
+| Section 4.3, Table 9, Figs. 9-10 | Effect of the transformation model | Example 9 |
+| Section 4.4, Table 10, Figs. 11-12 | Alternative registration layers | Examples 6 and 10 |
+| Section 4.5, Table 11 | Sensitivity to point density | Example 7 (`--preset density`, once per campaign) |
+| Section 4.6, Table 12, Figs. 13-15 | NDVI by vertical layer and height | Example 12 |
+
+Random choices are fixed: the train/validation split and the RANSAC use seed 0 by default (`split_seed` in `param_sweep.py`), the point-density subsets use seed 42 (`subsample_las.py`) and the sampling of the layer analysis uses `--seed` 0. The figures of the article were typeset for the journal (typeface, sizes, panel letters) and, for Fig. 10, reduced to the map row; the scripts reproduce the underlying data and plots.
 
 ## 12. Tests and validation
 
